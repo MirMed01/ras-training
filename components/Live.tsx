@@ -2,14 +2,64 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type Act = { id: number; type: 'myth' | 'quiz' | 'poll' | 'open'; title: string; prompt: string; options: string[] };
+type Act = { id: number; type: 'myth' | 'quiz' | 'poll' | 'open' | 'branch'; title: string; prompt: string; options: string[] };
+type Kind = 'up' | 'slow' | 'harm';
+type BOpt = { k: Kind; m: number; f: string; then: string; s: string; pts: number };
+type Branch = {
+  caseName: string; age: string; step: number; steps: number; at: string; sit: string; intro: string | null; prevThen: string | null;
+  opts?: BOpt[]; ending?: { verdict: 'good' | 'mid' | 'bad'; text: string; up: number; harm: number; lost: number } | null;
+};
 type Res = { counts: number[]; texts: string[]; total: number };
 type LiveData = {
   state: 'live' | 'idle' | 'nogroup'; runId?: string; revealed?: boolean; activity?: Act; members?: number;
-  correct?: number | null; explanation?: string | null; board?: { name: string; xp: number; level: string }[]; mine?: { choice: number | null; text: string | null } | null; results?: Res | null;
+  correct?: number | null; explanation?: string | null; branch?: Branch | null; board?: { name: string; xp: number; level: string }[]; mine?: { choice: number | null; text: string | null } | null; results?: Res | null;
 };
 
-const TYPE_LABEL: Record<string, string> = { myth: 'Миф или факт', quiz: 'Кейс', poll: 'Опрос', open: 'Открытый вопрос' };
+const TYPE_LABEL: Record<string, string> = { myth: 'Миф или факт', quiz: 'Кейс', poll: 'Опрос', open: 'Открытый вопрос', branch: 'Кейс с развилками' };
+const LET = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З'];
+const KIND: Record<Kind, { t: string; c: string; soft: string }> = {
+  up: { t: 'Ускорили развитие', c: 'var(--k-up)', soft: 'var(--ok-soft)' },
+  slow: { t: 'Замедлили', c: 'var(--k-slow)', soft: '#fef3c7' },
+  harm: { t: 'Навредили', c: 'var(--k-harm)', soft: 'var(--bad-soft)' },
+};
+const VERDICT = { good: 'Хороший исход', mid: 'Средний исход', bad: 'Тяжёлый исход' } as const;
+const VCOL = { good: 'up', mid: 'slow', bad: 'harm' } as const;
+
+function BranchSituation({ b, dark }: { b: Branch; dark?: boolean }) {
+  return (
+    <div className={'bsit' + (dark ? ' dark' : '')}>
+      <div className="bhead"><b>{b.caseName}, {b.age}</b><span>Шаг {b.step} из {b.steps}</span><span>{b.at}</span></div>
+      {b.intro && <p className="bintro">{b.intro}</p>}
+      {b.prevThen && <p className="bthen">После вашего прошлого решения: {b.prevThen}</p>}
+      <p>{b.sit}</p>
+    </div>
+  );
+}
+
+function BranchFeedback({ b, choice }: { b: Branch; choice: number }) {
+  const o = b.opts?.[choice];
+  if (!o) return null;
+  const k = KIND[o.k];
+  return (
+    <div className="bfb" style={{ borderColor: k.c, background: k.soft }}>
+      <div className="row between"><b style={{ color: k.c }}>Ваш выбор {LET[choice]}: {k.t}{o.m ? ` · −${o.m} мес. развития` : ''}</b><span className="badge" style={{ background: '#fff', color: k.c }}>{o.pts > 0 ? '+' : ''}{o.pts} баллов</span></div>
+      <p>{o.f}</p>
+      {o.then && <p className="small"><b>Что произошло дальше:</b> {o.then}</p>}
+      {o.s && <p className="small muted">{o.s}</p>}
+    </div>
+  );
+}
+
+function BranchEnding({ e }: { e: NonNullable<Branch['ending']> }) {
+  const k = KIND[VCOL[e.verdict]];
+  return (
+    <div className="bfb" style={{ borderColor: k.c, background: k.soft, marginTop: 12 }}>
+      <b style={{ color: k.c, fontSize: '1.15rem' }}>Итог кейса: {VERDICT[e.verdict]}</b>
+      <p>{e.text}</p>
+      <p className="small">Верных шагов: {e.up} · шагов во вред: {e.harm} · потеряно месяцев развития: {e.lost}. Итог сохранён в личном кабинете.</p>
+    </div>
+  );
+}
 
 function usePoll(url: string, ms: number) {
   const [data, setData] = useState<LiveData | null>(null);
@@ -31,7 +81,7 @@ function usePoll(url: string, ms: number) {
   return { data, err, reload: load };
 }
 
-export function Results({ a, res, correct }: { a: Act; res: Res; correct: number | null | undefined }) {
+export function Results({ a, res, correct, kinds }: { a: Act; res: Res; correct: number | null | undefined; kinds?: Kind[] }) {
   if (a.type === 'open') {
     return <div className="texts">{res.texts.slice(-60).map((t, i) => <span key={i}>{t}</span>)}</div>;
   }
@@ -42,9 +92,10 @@ export function Results({ a, res, correct }: { a: Act; res: Res; correct: number
         const c = res.counts[i] ?? 0;
         const p = Math.round((c / max) * 100);
         return (
-          <div className={'res' + (correct === i ? ' correct' : '')} key={i}>
-            <div className="rl"><span>{correct === i ? '✓ ' : ''}{o}</span><span>{p}% · {c}</span></div>
-            <div className="bar"><span style={{ width: p + '%' }} /></div>
+          <div className={'res' + (correct === i && !kinds ? ' correct' : '')} key={i}>
+            <div className="rl" style={kinds ? { color: KIND[kinds[i]].c, fontWeight: kinds[i] === 'up' ? 700 : 400 } : undefined}>
+              <span>{a.type === 'branch' ? LET[i] + '. ' : ''}{correct === i ? '✓ ' : ''}{o}{kinds ? ` — ${KIND[kinds[i]].t.toLowerCase()}` : ''}</span><span>{p}% · {c}</span></div>
+            <div className="bar"><span style={{ width: p + '%', background: kinds ? KIND[kinds[i]].c : undefined }} /></div>
           </div>
         );
       })}
@@ -97,7 +148,8 @@ export function LiveClient() {
         <span className="badge">{TYPE_LABEL[a.type]}</span>
         {mine && !locked && <span className="badge ok">ответ принят, можно изменить</span>}
       </div>
-      {a.title !== TYPE_LABEL[a.type] && <div className="muted small">{a.title}</div>}
+      {a.type !== 'branch' && a.title !== TYPE_LABEL[a.type] && <div className="muted small">{a.title}</div>}
+      {data.branch && <BranchSituation b={data.branch} />}
       <h2 style={{ fontSize: '1.3rem' }}>{a.prompt}</h2>
       {a.type === 'open' ? (
         <>
@@ -114,25 +166,34 @@ export function LiveClient() {
           {a.options.map((o, i) => {
             const isSel = mine?.choice === i;
             let style: React.CSSProperties | undefined;
-            if (locked && data.correct === i) style = { borderColor: 'var(--ok)', background: 'var(--ok-soft)' };
+            const bk = data.branch?.opts?.[i]?.k;
+            if (locked && bk) style = { borderColor: KIND[bk].c, background: isSel ? KIND[bk].soft : undefined, borderWidth: isSel ? 3 : 2 };
+            else if (locked && data.correct === i) style = { borderColor: 'var(--ok)', background: 'var(--ok-soft)' };
             else if (locked && isSel && data.correct !== null && data.correct !== undefined) style = { borderColor: 'var(--bad)', background: 'var(--bad-soft)' };
             return (
               <button key={i} className={isSel ? 'sel' : ''} style={style} disabled={sending || locked} onClick={() => send({ choice: i })}>
-                {locked && data.correct === i ? '✓ ' : ''}{o}
+                {a.type === 'branch' && <b style={{ marginRight: 8 }}>{LET[i]}.</b>}{locked && data.correct === i ? '✓ ' : ''}{o}
               </button>
             );
           })}
         </div>
       )}
       {msg && <div className="err">{msg}</div>}
-      {locked && data.correct !== null && data.correct !== undefined && mine && mine.choice !== null && (
+      {a.type === 'branch' && !locked && mine && <p className="small muted" style={{ marginTop: 8 }}>Ответ принят. Последствия и баллы появятся, когда тренер покажет ответ.</p>}
+      {a.type === 'branch' && locked && data.branch && mine && mine.choice !== null && <BranchFeedback b={data.branch} choice={mine.choice} />}
+      {a.type === 'branch' && locked && !mine && <div className="err">Вы не ответили на этот шаг: баллы не начислены, но следующий шаг можно пройти.</div>}
+      {a.type === 'branch' && locked && data.branch?.ending && <BranchEnding e={data.branch.ending} />}
+      {a.type !== 'branch' && locked && data.correct !== null && data.correct !== undefined && mine && mine.choice !== null && (
         <div className={mine.choice === data.correct ? 'okmsg' : 'err'}>{mine.choice === data.correct ? 'Верно!' : 'Не совсем.'}</div>
       )}
-      {data.explanation && <div className="okmsg" style={{ background: 'var(--brand-soft)', color: 'var(--ink)' }}>{data.explanation}</div>}
+      {data.explanation && a.type !== 'branch' && <div className="okmsg" style={{ background: 'var(--brand-soft)', color: 'var(--ink)' }}>{data.explanation}</div>}
       {data.results && (
         <div style={{ marginTop: 16 }}>
           <div className="small muted" style={{ marginBottom: 6 }}>Ответы группы ({data.results.total})</div>
-          <Results a={a} res={data.results} correct={locked ? data.correct : null} />
+          <Results a={a} res={data.results} correct={locked ? data.correct : null} kinds={locked ? data.branch?.opts?.map((o) => o.k) : undefined} />
+          {a.type === 'branch' && locked && data.correct !== null && data.correct !== undefined && data.branch?.opts && (
+            <p className="small" style={{ marginTop: 8 }}><b>Лучшее решение — {LET[data.correct]}.</b> {data.branch.opts[data.correct].f}</p>
+          )}
         </div>
       )}
     </div>
@@ -149,6 +210,7 @@ export function ScreenClient({ groupId, qr, joinUrl, groupName }: { groupId: num
         <div style={{ flex: 1 }}>
           {a ? (<>
             <div className="kicker">{TYPE_LABEL[a.type]}{a.title !== TYPE_LABEL[a.type] ? ' · ' + a.title : ''}</div>
+            {data?.branch && <BranchSituation b={data.branch} dark />}
             <h1>{a.prompt}</h1>
           </>) : (<>
             <div className="kicker">{groupName}</div>
@@ -164,9 +226,9 @@ export function ScreenClient({ groupId, qr, joinUrl, groupName }: { groupId: num
       {a && (
         <div style={{ marginTop: 28, maxWidth: 1200 }}>
           {showBars && data?.results ? (
-            <Results a={a} res={data.results} correct={data.revealed ? data.correct : null} />
+            <Results a={a} res={data.results} correct={data.revealed ? data.correct : null} kinds={data.revealed ? data.branch?.opts?.map((o) => o.k) : undefined} />
           ) : (
-            <div>{a.options.map((o, i) => <div key={i} className="res"><div className="rl"><span>{String.fromCharCode(65 + i)}. {o}</span></div></div>)}</div>
+            <div>{a.options.map((o, i) => <div key={i} className="res"><div className="rl"><span>{a.type === 'branch' ? LET[i] : String.fromCharCode(65 + i)}. {o}</span></div></div>)}</div>
           )}
           {data?.revealed && data.explanation && <div className="expl">{data.explanation}</div>}
         </div>

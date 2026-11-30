@@ -60,8 +60,10 @@ export default async function Content() {
           <h2>Модуль {m}</h2>
           {acts.filter((a) => a.module === m).map((a) => (
             <details className="card" key={a.id} style={{ padding: 14 }}>
-              <summary><span className="small muted">{TYPE[a.type]} · {a.title}</span><br />{a.prompt}</summary>
-              <ActivityForm a={a} />
+              <summary><span className="small muted">{a.type === 'branch' ? 'Кейс с развилками' : TYPE[a.type]} · {a.title}</span><br />{a.prompt}</summary>
+              {a.type === 'branch'
+                ? <p className="small muted">Шаг кейса с развилками: тексты, последствия и баллы заданы в коде платформы (lib/branch.ts), здесь не редактируются.</p>
+                : <ActivityForm a={a} />}
               <form action={deleteActivity} style={{ marginTop: 8 }}><input type="hidden" name="id" value={a.id} /><ConfirmButton className="btn sm danger" text="Удалить вопрос вместе с ответами?">Удалить</ConfirmButton></form>
             </details>
           ))}

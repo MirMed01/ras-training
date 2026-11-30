@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { currentUser, userGroup } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { liveFor, resultsFor } from '@/lib/live';
+import { branchPayload, liveFor, resultsFor } from '@/lib/live';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,9 @@ export async function GET() {
   const mine = (await sql`select choice, text from responses where run_id = ${runId} and user_id = ${u.id}`)[0] ?? null;
   const showResults = revealed || a.type === 'poll' || a.type === 'open';
   const results = showResults && (mine || revealed) ? await resultsFor(runId, a.options.length) : null;
+  const branch = await branchPayload(a, revealed, u.id, g.id);
   return NextResponse.json({
+    branch,
     state: 'live', runId, revealed,
     activity: { id: a.id, type: a.type, title: a.title, prompt: a.prompt, options: a.options },
     correct: revealed ? a.correct : null,
