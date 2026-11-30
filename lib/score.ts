@@ -12,7 +12,7 @@ export const RULES = [
   { what: 'Прирост знаний', pts: '+5', note: 'за каждый вопрос, где утром ошиблись, а вечером ответили верно' },
   { what: 'Ответ в интерактиве', pts: '+2', note: 'за каждый вопрос, «Миф или факт», кейс, опрос' },
   { what: 'Верный ответ в «Миф или факт» и кейсах', pts: '+3', note: 'дополнительно' },
-  { what: 'Кейс с развилками, каждый шаг', pts: '+5 / +1 / −2', note: 'сверх +2 за ответ: решение ускорило развитие / замедлило / навредило' },
+  { what: 'Кейс с развилками, каждый шаг', pts: '+7 / +3 / 0', note: 'решение ускорило развитие / замедлило / навредило' },
   { what: 'Задания рабочей тетради', pts: 'до +15', note: 'баллы ставит тренер после проверки' },
   { what: 'Бонус от тренера', pts: '+3…+10', note: 'за активность, работу в группе, лучший вопрос' },
   { what: 'Вопрос спикеру', pts: '+2', note: 'за каждый, до 3 вопросов' },
@@ -62,7 +62,7 @@ export function shortName(full: string) {
 export async function groupScores(g: Group): Promise<PScore[]> {
   const sql = await db();
   const qs = TESTS[g.module] ?? [];
-  const [users, atts, resp, launchedRows, fbs, subs, aws, qrows] = await Promise.all([
+  const [users, atts, resp, launchedRows, fbs, subs, aws, qrows, bans] = await Promise.all([
     sql`select id, full_name, hide_board, created_at from users where group_id = ${g.id} and role = 'participant' order by created_at`,
     sql`select a.user_id, a.kind, a.score, a.answers, a.confidence from attempts a join users u on u.id = a.user_id
         where u.group_id = ${g.id} and a.module = ${g.module}`,
@@ -77,6 +77,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
         where u.group_id = ${g.id} and t.module = ${g.module}`,
     sql`select a.user_id, a.points, a.reason from awards a join users u on u.id = a.user_id where u.group_id = ${g.id} order by a.created_at`,
     sql`select user_id, count(*)::int as n from questions where group_id = ${g.id} group by user_id`,
+    sql`select b.user_id, b.case_id, b.step, b.choice from branch_answers b join users u on u.id = b.user_id where u.group_id = ${g.id}`,
   ]);
   const launched = launchedRows[0]?.n ?? 0;
 
@@ -87,11 +88,11 @@ export async function groupScores(g: Group): Promise<PScore[]> {
     const fb = fbs.find((f) => f.user_id === u.id);
 
     // Кейсы с развилками считаются отдельно: баллы зависят от типа решения, а не только от «верно/неверно».
-    const branchResp = mine.filter((r) => r.type === 'branch' && r.meta);
+    const branchResp = bans.filter((r) => r.user_id === u.id);
     const branch: BranchResult[] = g.module === 2 ? BRANCH_CASES.map((c) => {
       const kinds: BranchKind[] = []; let lost = 0;
-      for (const r of branchResp.filter((x) => x.meta.caseId === c.id)) {
-        const o = c.steps[r.meta.step - 1]?.o[r.choice];
+      for (const r of branchResp.filter((x) => x.case_id === c.id)) {
+        const o = c.steps[r.step - 1]?.o[r.choice];
         if (o) { kinds.push(o.k); lost += o.m; }
       }
       const n = c.steps.length;
@@ -102,7 +103,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
         lost, pts: kinds.reduce((a, k) => a + BRANCH_POINTS[k], 0), verdict: v, ending: v ? c.end[v] : null,
       };
     }) : [];
-    const branchPts = branch.reduce((a, b) => a + b.pts, 0);
+    const branchPts = branch.reduce((a, b) => a + b.pts + b.answered * 2, 0);
     const graded = mine.filter((r) => r.type !== 'branch' && r.correct !== null && r.correct !== undefined);
     const right = graded.filter((r) => r.choice === r.correct);
     const mythCorrect = right.filter((r) => r.type === 'myth').length;

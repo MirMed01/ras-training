@@ -7,6 +7,7 @@ import { moderateQuestion, revealActivity, startActivity, stopActivity } from '@
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { shortName } from '@/lib/score';
 import { LiveMonitor } from '@/components/Live';
+import { CasesMonitor } from '@/components/Cases';
 
 const TYPE: Record<string, string> = { myth: 'Миф или факт', quiz: 'Кейс', poll: 'Опрос', open: 'Открытый вопрос', branch: 'Кейс с развилками' };
 
@@ -69,7 +70,18 @@ export default async function LiveControl({ params }: { params: Promise<{ id: st
         {qs.length === 0 && <p className="muted small">Вопросов пока нет. Участники задают их в разделе «Вопросы».</p>}
       </details>
 
-      {acts.map((a) => (<div key={a.id}>
+      {g.module === 2 && (
+        <section style={{ margin: '22px 0' }}>
+          <div className="row between">
+            <h2 style={{ margin: 0 }}>Кейсы с развилками</h2>
+            <span className="row"><a className="btn sm ghost" href={`/screen/${g.id}?view=cases`} target="_blank" rel="noopener">Сводка на проектор ↗</a><a className="btn sm ghost" href="/cases" target="_blank" rel="noopener">Пройти самому ↗</a></span>
+          </div>
+          <p className="muted small">Откройте кейс для группы: каждый участник проходит его сам в разделе «Кейсы» на телефоне, видит график и разбор каждого выбора, получает баллы и итог в кабинете. На проекторе — сводка группы по шагам.</p>
+          <CasesMonitor groupId={g.id} />
+        </section>
+      )}
+
+      {acts.filter((a) => a.type !== 'branch').map((a) => (<div key={a.id}>
         {a.type === 'branch' && a.meta?.step === 1 && (
           <div style={{ margin: '22px 0 8px' }}>
             <h3 style={{ margin: 0 }}>Кейс с развилками: {a.title.split(' · ')[0]}</h3>

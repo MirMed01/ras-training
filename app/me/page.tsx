@@ -31,7 +31,7 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ tha
   const tiles: { href: string | null; t: string; s: React.ReactNode }[] = [
     { href: g.pre_open && !pre ? '/test/pre' : pre ? '/results' : null, t: '1. Входной тест',
       s: pre ? <span className="badge ok">пройден: {pre.score} из {pre.total}</span> : g.pre_open ? `${(TESTS[g.module] ?? []).length} вопросов и самооценка, ${g.module === 2 ? 7 : 5} минут · +10` : <span className="badge warn">откроется в начале дня</span> },
-    { href: '/live', t: '2. Интерактив', s: `Отвечено ${me.answered} из ${me.launched} · +2 за ответ, +3 за верный${me.branch.length ? '; в кейсах с развилками до +5' : ''}` },
+    { href: '/live', t: '2. Интерактив', s: `Отвечено ${me.answered} из ${me.launched} · +2 за ответ, +3 за верный` },
     { href: '/tasks', t: '3. Задания тетради', s: `Сдано ${me.tasksDone}, проверено ${me.tasksReviewed} · баллы: ${me.taskPts}` },
     { href: '/questions', t: '4. Вопросы спикеру', s: `Задайте вопрос и поддержите чужие · +2 за вопрос` },
     { href: '/materials', t: '5. Материалы', s: g.module === 2 ? 'Программа, шпаргалки по коморбидности, мониторингу и сну' : 'Программа, шпаргалки по критериям, инструменты' },
@@ -87,8 +87,8 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ tha
 
       {me.branch.length > 0 && (
         <div className="card" style={{ marginTop: 16 }}>
-          <div className="row between"><h3 style={{ margin: 0 }}>Кейсы с развилками</h3><span className="small muted">баллы: {me.branchPts > 0 ? '+' : ''}{me.branchPts}</span></div>
-          <p className="small muted" style={{ margin: '4px 0 10px' }}>Тренер запускает шаги кейса с пульта, вы отвечаете в «Интерактиве». Ускорили развитие +5, замедлили +1, навредили −2 (плюс +2 за каждый ответ).</p>
+          <div className="row between"><h3 style={{ margin: 0 }}><a href="/cases">Кейсы с развилками</a></h3><span className="small muted">баллы: {me.branchPts > 0 ? '+' : ''}{me.branchPts}</span></div>
+          <p className="small muted" style={{ margin: '4px 0 10px' }}>Каждый проходит кейс сам в разделе «Кейсы», когда тренер его откроет. Ускорили развитие +7, замедлили +3, навредили 0.</p>
           {me.branch.map((b) => {
             const col = b.verdict === 'good' ? 'var(--ok)' : b.verdict === 'bad' ? 'var(--bad)' : b.verdict === 'mid' ? '#b45309' : 'var(--muted)';
             return (
@@ -97,7 +97,7 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ tha
                   <b>{b.name}, {b.age}</b>
                   <span className="badge" style={{ color: col }}>{b.verdict ? (b.verdict === 'good' ? 'Хороший исход' : b.verdict === 'mid' ? 'Средний исход' : 'Тяжёлый исход') : `пройдено ${b.answered} из ${b.steps}`}</span>
                 </div>
-                {b.answered > 0 && <div className="small">Верных шагов: {b.up} · замедлили: {b.slow} · во вред: {b.harm} · потеряно месяцев развития: {b.lost} · баллы: {b.pts > 0 ? '+' : ''}{b.pts}</div>}
+                {b.answered > 0 && <div className="small">Верных шагов: {b.up} · замедлили: {b.slow} · во вред: {b.harm} · потеряно месяцев развития: {b.lost} · баллы: +{b.pts + b.answered * 2}</div>}
                 {b.ending && <p className="small" style={{ margin: '6px 0 0' }}>{b.ending}</p>}
               </div>
             );

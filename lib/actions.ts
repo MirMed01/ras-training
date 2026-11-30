@@ -431,3 +431,18 @@ export async function moderateQuestion(fd: FormData) {
   }
   revalidatePath('/admin');
 }
+
+// ---------- Тренер: кейсы с развилками ----------
+
+export async function toggleCase(fd: FormData) {
+  await requireTrainer();
+  const gid = Number(fd.get('group_id'));
+  const cid = String(fd.get('case_id') ?? '').slice(0, 40);
+  const sql = await db();
+  if (String(fd.get('op')) === 'open') {
+    await sql`insert into branch_open(group_id, case_id) values (${gid}, ${cid}) on conflict do nothing`;
+  } else {
+    await sql`delete from branch_open where group_id = ${gid} and case_id = ${cid}`;
+  }
+  revalidatePath(`/admin/group/${gid}/live`);
+}
