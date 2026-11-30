@@ -144,6 +144,37 @@ async function setup() {
           values (${s.module}, ${s.title}, ${s.instructions}, ${s.max}, ${i++})`;
       }
     }
+    // Модуль 2 (30.11.2026): полный контент вместо черновика. Заменяем интерактив и задания модуля 2,
+    // только пока по ним нет ни одного ответа; материалы модуля 2 обновляем по названию.
+    const mig2 = await tx`select 1 from settings where key = 'mig_module2_v1'`;
+    if (!mig2[0]) {
+      const [{ used }] = await tx`select
+        (select count(*) from responses r join activities a on a.id = r.activity_id where a.module = 2)
+        + (select count(*) from submissions s join tasks t on t.id = s.task_id where t.module = 2) as used`;
+      if (Number(used) === 0) {
+        await tx`delete from activities where module = 2`;
+        let i = 1000;
+        for (const s of SEED_ACTIVITIES.filter((x) => x.module === 2)) {
+          await tx`insert into activities(module, type, title, prompt, options, correct, explanation, sort)
+            values (2, ${s.type}, ${s.title}, ${s.prompt}, ${tx.json(s.options ?? [])},
+                    ${s.correct ?? null}, ${s.explanation ?? null}, ${i++})`;
+        }
+        await tx`delete from tasks where module = 2`;
+        i = 1000;
+        for (const s of SEED_TASKS.filter((x) => x.module === 2)) {
+          await tx`insert into tasks(module, title, instructions, max_points, sort)
+            values (2, ${s.title}, ${s.instructions}, ${s.max}, ${i++})`;
+        }
+      }
+      let k = 1000;
+      for (const sm of SEED_MATERIALS.filter((x) => x.module === 2)) {
+        const upd = await tx`update materials set body = ${sm.body} where module = 2 and title = ${sm.title} returning id`;
+        if (!upd[0]) {
+          await tx`insert into materials(module, title, body, url, sort) values (2, ${sm.title}, ${sm.body}, ${sm.url ?? null}, ${k++})`;
+        }
+      }
+      await tx`insert into settings(key, value) values ('mig_module2_v1', '1') on conflict do nothing`;
+    }
     await tx`insert into settings(key, value) values ('trainer_code', ${'T-' + crypto.randomBytes(3).toString('hex').toUpperCase()})
       on conflict (key) do nothing`;
     await tx`insert into settings(key, value) values ('auth_secret', ${crypto.randomBytes(32).toString('hex')})
