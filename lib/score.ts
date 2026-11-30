@@ -4,6 +4,7 @@
 // рейтинг показывает только верх таблицы и позволяет скрыть себя.
 import { db, type Group } from './db';
 import { TESTS } from './content';
+import { BRANCH_CASES, BRANCH_POINTS, verdict, type BranchKind, type Verdict } from './branch';
 
 export const RULES = [
   { what: 'Входной тест пройден', pts: '+10', note: 'за участие, результат не важен' },
@@ -11,6 +12,7 @@ export const RULES = [
   { what: 'Прирост знаний', pts: '+5', note: 'за каждый вопрос, где утром ошиблись, а вечером ответили верно' },
   { what: 'Ответ в интерактиве', pts: '+2', note: 'за каждый вопрос, «Миф или факт», кейс, опрос' },
   { what: 'Верный ответ в «Миф или факт» и кейсах', pts: '+3', note: 'дополнительно' },
+  { what: 'Кейс с развилками, каждый шаг', pts: '+5 / +1 / −2', note: 'сверх +2 за ответ: решение ускорило развитие / замедлило / навредило' },
   { what: 'Задания рабочей тетради', pts: 'до +15', note: 'баллы ставит тренер после проверки' },
   { what: 'Бонус от тренера', pts: '+3…+10', note: 'за активность, работу в группе, лучший вопрос' },
   { what: 'Вопрос спикеру', pts: '+2', note: 'за каждый, до 3 вопросов' },
@@ -28,6 +30,11 @@ export const LEVELS = [
 
 export type Badge = { id: string; icon: string; name: string; how: string; got: boolean };
 
+export type BranchResult = {
+  caseId: string; name: string; age: string; steps: number; answered: number;
+  up: number; slow: number; harm: number; lost: number; pts: number; verdict: Verdict | null; ending: string | null;
+};
+
 export type PScore = {
   userId: number; fullName: string; display: string; hidden: boolean;
   xp: number; level: string; levelIdx: number; nextMin: number | null; curMin: number;
@@ -39,6 +46,7 @@ export type PScore = {
   confPre: number | null; confPost: number | null;
   taskPts: number; tasksDone: number; tasksReviewed: number; awardPts: number; questionsAsked: number;
   awards: { points: number; reason: string }[];
+  branch: BranchResult[]; branchPts: number;
   feedback: boolean; plan: boolean; distinction: boolean;
   badges: Badge[];
 };
@@ -58,7 +66,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
     sql`select id, full_name, hide_board, created_at from users where group_id = ${g.id} and role = 'participant' order by created_at`,
     sql`select a.user_id, a.kind, a.score, a.answers, a.confidence from attempts a join users u on u.id = a.user_id
         where u.group_id = ${g.id} and a.module = ${g.module}`,
-    sql`select distinct on (r.user_id, r.activity_id) r.user_id, r.activity_id, r.choice, a.correct, a.type
+    sql`select distinct on (r.user_id, r.activity_id) r.user_id, r.activity_id, r.choice, a.correct, a.type, a.meta
         from responses r join activities a on a.id = r.activity_id
         where r.group_id = ${g.id} order by r.user_id, r.activity_id, r.created_at desc`,
     sql`select count(distinct activity_id)::int as n from (
@@ -78,7 +86,24 @@ export async function groupScores(g: Group): Promise<PScore[]> {
     const mine = resp.filter((r) => r.user_id === u.id);
     const fb = fbs.find((f) => f.user_id === u.id);
 
-    const graded = mine.filter((r) => r.correct !== null && r.correct !== undefined);
+    // Кейсы с развилками считаются отдельно: баллы зависят от типа решения, а не только от «верно/неверно».
+    const branchResp = mine.filter((r) => r.type === 'branch' && r.meta);
+    const branch: BranchResult[] = g.module === 2 ? BRANCH_CASES.map((c) => {
+      const kinds: BranchKind[] = []; let lost = 0;
+      for (const r of branchResp.filter((x) => x.meta.caseId === c.id)) {
+        const o = c.steps[r.meta.step - 1]?.o[r.choice];
+        if (o) { kinds.push(o.k); lost += o.m; }
+      }
+      const n = c.steps.length;
+      const v = kinds.length === n ? verdict(kinds, n) : null;
+      return {
+        caseId: c.id, name: c.name, age: c.age, steps: n, answered: kinds.length,
+        up: kinds.filter((k) => k === 'up').length, slow: kinds.filter((k) => k === 'slow').length, harm: kinds.filter((k) => k === 'harm').length,
+        lost, pts: kinds.reduce((a, k) => a + BRANCH_POINTS[k], 0), verdict: v, ending: v ? c.end[v] : null,
+      };
+    }) : [];
+    const branchPts = branch.reduce((a, b) => a + b.pts, 0);
+    const graded = mine.filter((r) => r.type !== 'branch' && r.correct !== null && r.correct !== undefined);
     const right = graded.filter((r) => r.choice === r.correct);
     const mythCorrect = right.filter((r) => r.type === 'myth').length;
     const caseCorrect = right.filter((r) => r.type === 'quiz').length;
@@ -99,7 +124,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
     const awardPts = myAwards.reduce((a, x) => a + x.points, 0);
     const questionsAsked = qrows.find((x) => x.user_id === u.id)?.n ?? 0;
     const xp = taskPts + awardPts + Math.min(3, questionsAsked) * 2 + (pre ? 10 : 0) + (postScore ?? 0) * 5 + fixed * 5
-      + mine.length * 2 + right.length * 3 + (fb ? 10 : 0) + (plan ? 5 : 0);
+      + mine.length * 2 + right.length * 3 + branchPts + (fb ? 10 : 0) + (plan ? 5 : 0);
 
     let levelIdx = 0;
     LEVELS.forEach((l, i) => { if (xp >= l.min) levelIdx = i; });
@@ -119,6 +144,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
       { id: 'top', icon: '🏆', name: 'Отличник', how: 'Итоговый тест без ошибок', got: postScore !== null && postScore === qs.length },
       { id: 'tasks', icon: '📝', name: 'Исследователь', how: 'Сдать 3 задания рабочей тетради', got: mySubs.length >= 3 },
       { id: 'ask', icon: '❓', name: 'Любопытный', how: 'Задать вопрос спикеру', got: questionsAsked >= 1 },
+      ...(g.module === 2 ? [{ id: 'tactic', icon: '🧭', name: 'Тактик', how: 'Хороший исход в двух кейсах с развилками', got: branch.filter((b) => b.verdict === 'good').length >= 2 }] : []),
       { id: 'full', icon: '✅', name: 'Полный маршрут', how: 'Входной и итоговый тест, анкета и план действий', got: !!pre && !!post && !!fb && plan },
     ];
 
@@ -129,6 +155,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
       pre: preScore, post: postScore, total: qs.length, fixed, normGain,
       answered: mine.length, launched, engagement, gradable: graded.length, correctLive: right.length,
       mythCorrect, caseCorrect, confPre, confPost, feedback: !!fb, plan, distinction, badges,
+      branch, branchPts,
       taskPts, tasksDone: mySubs.length, tasksReviewed: mySubs.filter((x) => x.points !== null).length, awardPts, questionsAsked, awards: myAwards,
     };
   });

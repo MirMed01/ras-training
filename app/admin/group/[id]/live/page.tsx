@@ -8,7 +8,7 @@ import { AutoRefresh } from '@/components/AutoRefresh';
 import { shortName } from '@/lib/score';
 import { LiveMonitor } from '@/components/Live';
 
-const TYPE: Record<string, string> = { myth: 'Миф или факт', quiz: 'Кейс', poll: 'Опрос', open: 'Открытый вопрос' };
+const TYPE: Record<string, string> = { myth: 'Миф или факт', quiz: 'Кейс', poll: 'Опрос', open: 'Открытый вопрос', branch: 'Кейс с развилками' };
 
 export default async function LiveControl({ params }: { params: Promise<{ id: string }> }) {
   await requireTrainer();
@@ -69,8 +69,14 @@ export default async function LiveControl({ params }: { params: Promise<{ id: st
         {qs.length === 0 && <p className="muted small">Вопросов пока нет. Участники задают их в разделе «Вопросы».</p>}
       </details>
 
-      {acts.map((a) => (
-        <div className="card" key={a.id} style={{ padding: 14, opacity: live?.activity.id === a.id ? .5 : 1 }}>
+      {acts.map((a) => (<div key={a.id}>
+        {a.type === 'branch' && a.meta?.step === 1 && (
+          <div style={{ margin: '22px 0 8px' }}>
+            <h3 style={{ margin: 0 }}>Кейс с развилками: {a.title.split(' · ')[0]}</h3>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Запускайте шаги по порядку. Каждый отвечает с телефона; после «Показать ответ» участник видит последствия своего выбора и баллы, итог кейса — в личном кабинете.</p>
+          </div>
+        )}
+        <div className="card" style={{ padding: 14, opacity: live?.activity.id === a.id ? .5 : 1 }}>
           <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
             <div>
               <div className="small muted">{TYPE[a.type]} · {a.title} {done.has(a.id) && <span className="badge ok">был</span>}</div>
@@ -82,7 +88,7 @@ export default async function LiveControl({ params }: { params: Promise<{ id: st
             </form>
           </div>
         </div>
-      ))}
+      </div>))}
       <p><Link href="/admin/content">Добавить свой вопрос →</Link></p>
     </main>
   );

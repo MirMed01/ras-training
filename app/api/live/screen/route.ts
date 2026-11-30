@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { currentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { liveFor, resultsFor } from '@/lib/live';
+import { branchPayload, liveFor, resultsFor } from '@/lib/live';
 import { groupScores, leaderboard } from '@/lib/score';
 import type { Group } from '@/lib/db';
 
@@ -21,7 +21,9 @@ export async function GET(req: Request) {
   }
   const { activity: a, runId, revealed } = live;
   const results = await resultsFor(runId, a.options.length);
+  const branch = await branchPayload(a, revealed, null, gid);
   return NextResponse.json({
+    branch,
     state: 'live', runId, revealed, members: n,
     activity: { id: a.id, type: a.type, title: a.title, prompt: a.prompt, options: a.options },
     correct: a.correct, explanation: a.explanation, results,

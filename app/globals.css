@@ -335,3 +335,18 @@ details > summary { cursor: pointer; }
   .lp-speaker img { width: 110px; height: 146px; }
   .top-logo { width: 24px; height: 24px; margin-right: 6px; }
 }
+
+/* Кейсы с развилками */
+.bsit { background: var(--brand-soft); border-radius: 12px; padding: 12px 14px; margin: 6px 0 12px; }
+.bsit p { margin: 6px 0 0; }
+.bsit .bhead { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: .9rem; }
+.bsit .bhead span { color: var(--muted, #5b6668); }
+.bsit .bintro { font-size: .95rem; border-left: 3px solid var(--brand); padding-left: 10px; }
+.bsit .bthen { font-size: .95rem; font-style: italic; }
+.bsit.dark { background: rgba(255,255,255,.08); font-size: 1.35rem; max-width: 1200px; }
+.bsit.dark .bhead span { color: rgba(255,255,255,.7); }
+.bfb { border: 2px solid; border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
+.bfb p { margin: 8px 0 0; }
+:root { --k-up: #15803d; --k-slow: #b45309; --k-harm: #b42318; }
+.screen { --k-up: #4ade80; --k-slow: #fbbf24; --k-harm: #f87171; }
+.bsit.dark .bintro, .bsit.dark .bthen { font-size: 1.1rem; }
