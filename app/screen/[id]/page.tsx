@@ -4,6 +4,7 @@ import { db, type Group } from '@/lib/db';
 import { joinUrl, qrSvg } from '@/lib/url';
 import { ScreenClient } from '@/components/Live';
 import { QuestionsScreen } from '@/components/Questions';
+import { CasesScreen } from '@/components/Cases';
 
 export default async function Screen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string }> }) {
   await requireTrainer();
@@ -11,7 +12,9 @@ export default async function Screen({ params, searchParams }: { params: Promise
   const sql = await db();
   const g = (await sql<Group[]>`select * from groups where id = ${id}`)[0];
   if (!g) notFound();
-  if ((await searchParams).view === 'qa') return <QuestionsScreen groupId={g.id} />;
+  const view = (await searchParams).view;
+  if (view === 'qa') return <QuestionsScreen groupId={g.id} />;
+  if (view === 'cases') return <CasesScreen groupId={g.id} />;
   const url = await joinUrl(g.code);
   return <ScreenClient groupId={g.id} qr={await qrSvg(url)} joinUrl={url} groupName={g.name} />;
 }

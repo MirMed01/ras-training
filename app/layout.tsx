@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { currentUser } from '@/lib/auth';
+import { currentUser, userGroup } from '@/lib/auth';
 import { logout } from '@/lib/actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,8 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let user = null;
   try { user = await currentUser(); } catch { user = null; }
+  let module2 = false;
+  try { module2 = user?.role === 'participant' && (await userGroup(user))?.module === 2; } catch { module2 = false; }
   return (
     <html lang="ru">
       <body>
@@ -26,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user?.role === 'participant' && (<>
                 <Link href="/me">Кабинет</Link>
                 <Link href="/live">Интерактив</Link>
+                {module2 && <Link href="/cases">Кейсы</Link>}
                 <Link href="/tasks">Задания</Link>
                 <Link href="/questions">Вопросы</Link>
                 <Link href="/materials" className="nav-extra">Материалы</Link>

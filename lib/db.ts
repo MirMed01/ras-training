@@ -1,7 +1,6 @@
 import postgres from 'postgres';
 import crypto from 'crypto';
 import { SEED_ACTIVITIES, SEED_MATERIALS, SEED_TASKS } from './content';
-import { branchSeed } from './branch';
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 
@@ -67,6 +66,12 @@ alter table groups add column if not exists board_open boolean not null default 
 alter table users add column if not exists hide_board boolean not null default false;
 alter table users add column if not exists token_ver int not null default 0;
 alter table activities add column if not exists meta jsonb;
+create table if not exists branch_open(
+  group_id int not null references groups(id) on delete cascade, case_id text not null, primary key(group_id, case_id));
+create table if not exists branch_answers(
+  user_id int not null references users(id) on delete cascade, group_id int, case_id text not null, step int not null,
+  choice int not null, created_at timestamptz not null default now(), primary key(user_id, case_id, step));
+create index if not exists branch_answers_group on branch_answers(group_id, case_id);
 create table if not exists tasks(
   id serial primary key, module int not null, title text not null, instructions text not null,
   max_points int not null default 10, open boolean not null default true, sort int not null default 0,
@@ -177,18 +182,12 @@ async function setup() {
       }
       await tx`insert into settings(key, value) values ('mig_module2_v1', '1') on conflict do nothing`;
     }
-    // Кейсы с развилками (30.11.2026): каждый шаг — задание типа 'branch' в модуле 2. Добавляем один раз.
-    const migB = await tx`select 1 from settings where key = 'mig_branch_v1'`;
-    if (!migB[0]) {
-      const has = await tx`select 1 from activities where type = 'branch' limit 1`;
-      if (!has[0]) {
-        let i = 2000;
-        for (const b of branchSeed()) {
-          await tx`insert into activities(module, type, title, prompt, options, correct, explanation, sort, meta)
-            values (2, 'branch', ${b.title}, ${b.prompt}, ${tx.json(b.options)}, ${b.correct}, ${b.explanation}, ${i++}, ${tx.json(b.meta)})`;
-        }
-      }
-      await tx`insert into settings(key, value) values ('mig_branch_v1', '1') on conflict do nothing`;
+    // Кейсы с развилками v2 (30.11.2026): каждый участник проходит кейс сам на странице «Кейсы»,
+    // ответы — в branch_answers. Пошаговые задания 'branch' в пульте убираем, если по ним нет ответов.
+    const migB2 = await tx`select 1 from settings where key = 'mig_branch_v2'`;
+    if (!migB2[0]) {
+      await tx`delete from activities a where a.type = 'branch' and not exists (select 1 from responses r where r.activity_id = a.id)`;
+      await tx`insert into settings(key, value) values ('mig_branch_v2', '1') on conflict do nothing`;
     }
     await tx`insert into settings(key, value) values ('trainer_code', ${'T-' + crypto.randomBytes(3).toString('hex').toUpperCase()})
       on conflict (key) do nothing`;
