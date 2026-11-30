@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser, userGroup } from '@/lib/auth';
 import { myAttempts, myFeedback } from '@/lib/data';
-import { MODULES } from '@/lib/content';
+import { MODULES, TESTS } from '@/lib/content';
 import { groupScores, leaderboard, LEVELS, RULES } from '@/lib/score';
 import { ProfileForm } from '@/components/AuthForms';
 import { AutoRefresh } from '@/components/AutoRefresh';
@@ -30,11 +30,11 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ tha
 
   const tiles: { href: string | null; t: string; s: React.ReactNode }[] = [
     { href: g.pre_open && !pre ? '/test/pre' : pre ? '/results' : null, t: '1. Входной тест',
-      s: pre ? <span className="badge ok">пройден: {pre.score} из {pre.total}</span> : g.pre_open ? '8 вопросов и самооценка, 5 минут · +10' : <span className="badge warn">откроется в начале дня</span> },
+      s: pre ? <span className="badge ok">пройден: {pre.score} из {pre.total}</span> : g.pre_open ? `${(TESTS[g.module] ?? []).length} вопросов и самооценка, ${g.module === 2 ? 7 : 5} минут · +10` : <span className="badge warn">откроется в начале дня</span> },
     { href: '/live', t: '2. Интерактив', s: `Отвечено ${me.answered} из ${me.launched} · +2 за ответ, +3 за верный` },
     { href: '/tasks', t: '3. Задания тетради', s: `Сдано ${me.tasksDone}, проверено ${me.tasksReviewed} · баллы: ${me.taskPts}` },
     { href: '/questions', t: '4. Вопросы спикеру', s: `Задайте вопрос и поддержите чужие · +2 за вопрос` },
-    { href: '/materials', t: '5. Материалы', s: 'Программа, шпаргалки по критериям, инструменты' },
+    { href: '/materials', t: '5. Материалы', s: g.module === 2 ? 'Программа, шпаргалки по коморбидности, мониторингу и сну' : 'Программа, шпаргалки по критериям, инструменты' },
     { href: g.post_open && !post ? '/test/post' : post ? '/results' : null, t: '6. Итоговый тест',
       s: post ? <span className="badge ok">пройден: {post.score} из {post.total}</span> : g.post_open ? 'Те же вопросы · +5 за каждый верный' : <span className="badge warn">откроется в конце дня</span> },
     { href: g.feedback_open ? '/feedback' : null, t: '7. Анкета и план действий',
