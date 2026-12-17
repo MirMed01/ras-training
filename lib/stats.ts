@@ -1,9 +1,10 @@
 import { db, type Group } from './db';
-import { FEEDBACK_ITEMS, TESTS } from './content';
+import { TESTS } from './content';
+import { courseOf } from './courses';
 
 export type Row = {
   id: number; full_name: string; phone: string; profession: string | null; workplace: string | null; created_at: Date;
-  pre_score: number | null; post_score: number | null; pre_answers: number[] | null; post_answers: number[] | null;
+  pre_score: number | null; post_score: number | null; post_at: Date | null; pre_answers: number[] | null; post_answers: number[] | null;
   has_fb: boolean;
 };
 
@@ -11,7 +12,7 @@ export async function groupStats(g: Group) {
   const sql = await db();
   const rows = await sql<Row[]>`
     select u.id, u.full_name, u.phone, u.profession, u.workplace, u.created_at,
-      pre.score as pre_score, post.score as post_score, pre.answers as pre_answers, post.answers as post_answers,
+      pre.score as pre_score, post.score as post_score, post.created_at as post_at, pre.answers as pre_answers, post.answers as post_answers,
       exists(select 1 from feedback f where f.user_id = u.id and f.module = ${g.module}) as has_fb
     from users u
     left join attempts pre on pre.user_id = u.id and pre.kind = 'pre' and pre.module = ${g.module}
@@ -38,7 +39,7 @@ export async function groupStats(g: Group) {
 
   const fb = await sql`select f.ratings, f.apply_text, f.next_text, u.full_name from feedback f join users u on u.id = f.user_id
     where u.group_id = ${g.id} and f.module = ${g.module} order by f.created_at`;
-  const fbAvg = FEEDBACK_ITEMS.map((t, i) => {
+  const fbAvg = courseOf(g.module).feedback.map((t, i) => {
     const vs = fb.map((f) => (f.ratings as (number | null)[])[i]).filter((v): v is number => typeof v === 'number');
     return { t, avg: avg(vs), n: vs.length };
   });

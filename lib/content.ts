@@ -2,20 +2,25 @@
 // Тесты хранятся в коде (их проверяет сервер), интерактив и материалы
 // засеваются в базу при первом запуске и дальше редактируются в кабинете тренера.
 
+import { COURSES } from './courses';
+import { ADHD_ACTIVITIES, ADHD_CONFIDENCE, ADHD_MATERIALS, ADHD_MODULES, ADHD_TASKS, ADHD_TESTS } from './content-adhd';
+
 export type Question = { q: string; opts: string[]; correct: number; why: string };
 
+// Общие данные площадки. Названия, спикеры и организатор каждого курса — в lib/courses.ts.
 export const EVENT = {
-  title: 'Эксперт по диагностике РАС',
-  city: 'Душанбе',
-  organizer: 'INSIGHT',
+  title: COURSES.ras.title,
+  city: COURSES.ras.city,
+  organizer: COURSES.ras.organizer,
   // Логотип центра: положите файл в public/ (например public/logo.png) и укажите путь '/logo.png'.
-  // Пока пусто, вместо логотипа показывается название центра.
-  logo: '/logo-academy.png' as string,
-  speakers: ['Мирсафо Миршарофов', 'Мадина Атласова'],
-  coordinator: 'Охунова Фарангис',
+  logo: COURSES.ras.logo as string,
+  speakers: COURSES.ras.speakers.map((x) => x.name),
+  coordinator: COURSES.ras.coordinator,
 };
 
-export const MODULES: Record<number, { name: string; date: string; topics: string[]; hours: number }> = {
+// Модули всех курсов (сквозная нумерация, см. lib/courses.ts). date пусто = «Дата будет объявлена».
+export type ModuleInfo = { name: string; date: string; topics: string[]; hours: number; medOnly?: boolean; hint?: string };
+export const MODULES: Record<number, ModuleInfo> = {
   1: {
     name: 'Модуль 1. Диагностика РАС',
     date: '28 ноября 2026',
@@ -25,6 +30,7 @@ export const MODULES: Record<number, { name: string; date: string; topics: strin
       'ADOS-2 и другие инструменты, их место в комплексном обследовании',
       'Дифференциальная диагностика',
     ],
+    hint: 'Программа, шпаргалки по критериям, инструменты',
   },
   2: {
     name: 'Модуль 2. Коморбидность, маршрутизация и фармакотерапия',
@@ -35,7 +41,10 @@ export const MODULES: Record<number, { name: string; date: string; topics: strin
       'Маршрутизация и ведение детей с РАС',
       'Фармакотерапия при РАС',
     ],
+    medOnly: true,
+    hint: 'Программа, шпаргалки по коморбидности, мониторингу и сну',
   },
+  ...ADHD_MODULES,
 };
 
 export const PROFESSIONS = ['врач', 'психолог', 'педагог или дефектолог', 'логопед', 'другое'];
@@ -105,6 +114,7 @@ export const TESTS: Record<number, Question[]> = {
       opts: ['да, это препараты первой линии', 'нет, эффекта нет, а активация бывает часто', 'только в высоких дозах'], correct: 1,
       why: 'РКИ циталопрама (King 2009) и обзор Кокрейн (Williams 2013): эффекта у детей нет, чаще возбуждение, бессонница, диарея.' },
   ],
+  ...ADHD_TESTS,
 };
 
 export const CONFIDENCE: Record<number, string[]> = {
@@ -120,16 +130,11 @@ export const CONFIDENCE: Record<number, string[]> = {
     'Назначать препарат по мишени и контролировать его',
     'Объяснять семье план ведения',
   ],
+  ...ADHD_CONFIDENCE,
 };
 
-export const FEEDBACK_ITEMS = [
-  'Материал полезен для моей работы',
-  'Интерактивные задания помогли разобраться',
-  'Темп и сложность подходящие',
-  'Блок Мирсафо Миршарофова',
-  'Блок Мадины Атласовой',
-];
-
+// Анкета курса РАС; у каждого курса свой список (courseOf(module).feedback).
+export const FEEDBACK_ITEMS = COURSES.ras.feedback;
 export type SeedActivity = {
   module: number; type: 'myth' | 'quiz' | 'poll' | 'open';
   title: string; prompt: string; options?: string[]; correct?: number; explanation?: string;
@@ -210,6 +215,7 @@ export const SEED_ACTIVITIES: SeedActivity[] = [
   { module: 2, type: 'myth', title: 'Миф или факт: лекарства', prompt: 'СИОЗС уменьшают повторяющееся поведение у детей с РАС.',
     options: MF, correct: 0, explanation: 'Миф. Циталопрам (King 2009) не отличался от плацебо и чаще вызывал активацию; обзор Кокрейн (2013) тоже не нашёл эффекта.' },
   { module: 2, type: 'open', title: 'Рефлексия', prompt: 'Что из сегодняшнего вы примените в работе на следующей неделе?' },
+  ...ADHD_ACTIVITIES,
 ];
 
 export const SEED_MATERIALS: { module: number; title: string; body: string; url?: string }[] = [
@@ -425,6 +431,7 @@ ADOS-2: полуструктурированное наблюдение, 40–60
 • Сон: режим и причины, затем мелатонин.
 • СИОЗС не уменьшают повторяющееся поведение у детей.
 • Нет ответа через 6 недель — отменить. Пересматривать каждый препарат каждые 6–12 месяцев.` },
+  ...ADHD_MATERIALS,
 ];
 
 // Задания рабочей тетради: участник сдаёт ответ с телефона, тренер проверяет и ставит баллы.
@@ -481,4 +488,5 @@ B4 сенсорные особенности
 4) Что сказать семье о ноотропах.` },
   { module: 2, max: 10, title: 'Домашнее задание: план мониторинга',
     instructions: `Ребёнку 7 лет (24 кг) с РАС и выраженной раздражительностью планируют рисперидон. Напишите: мишень и как её измерить, начальную дозу и титрацию, исходные обследования, что и когда контролировать, критерии пересмотра и отмены. Срок: неделя после тренинга.` },
+  ...ADHD_TASKS,
 ];

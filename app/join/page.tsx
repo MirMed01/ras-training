@@ -9,13 +9,15 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ c
   if (u) redirect(u.role === 'trainer' ? '/admin' : '/me');
   const code = ((await searchParams).code || '').toUpperCase().slice(0, 40);
   let groupName = '';
+  let groupModule: number | null = null;
   if (code) {
     const sql = await db();
-    const g = await sql`select name from groups where upper(code) = ${code}`;
+    const g = await sql`select name, module from groups where upper(code) = ${code}`;
     groupName = g[0]?.name ?? '';
+    groupModule = g[0]?.module ?? null;
   }
   return (
-    <AuthShell>
+    <AuthShell module={groupModule}>
       <div className="card">
         <h1>Регистрация</h1>
         {groupName ? <p>Группа: <span className="badge">{groupName}</span></p>

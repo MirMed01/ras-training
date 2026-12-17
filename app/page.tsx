@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
-import { EVENT, MODULES, SEED_MATERIALS } from '@/lib/content';
+import { MODULES, SEED_MATERIALS } from '@/lib/content';
+import { homeCourse, moduleDates } from '@/lib/data';
 import { CenterMark, ProtocolArt } from '@/components/Brand';
 
 // Программа дня берётся из того же текста, что и материал «Программа дня».
@@ -17,16 +18,16 @@ function program(module: number) {
   }).filter((x): x is NonNullable<typeof x> => !!x);
 }
 
-const SPEAKERS = [
-  { name: 'Мирсафо Миршарофов', role: 'Врач-психиатр', photo: '/speaker-mirsharofov.jpg', part: 'Блоки 1 и 3: история понятия, инструменты оценки, дифференциальная диагностика' },
-  { name: 'Мадина Атласова', role: 'Врач-психиатр', photo: '/speaker-atlasova.jpg', part: 'Блок 2: критерии DSM-5-TR и МКБ-11, уровни поддержки, маскинг' },
-];
-
-export default async function Home() {
+// Главная показывает один курс: выбранный в кабинете тренера или из ссылки /?course=adhd.
+export default async function Home({ searchParams }: { searchParams: Promise<{ course?: string }> }) {
   const u = await currentUser();
   if (u) redirect(u.role === 'trainer' ? '/admin' : '/me');
-  const day = program(1);
-  const m1 = MODULES[1];
+  const course = await homeCourse((await searchParams).course);
+  const EVENT = course;
+  const dates = await moduleDates();
+  const first = course.modules[0];
+  const day = program(first);
+  const m1 = { ...MODULES[first], date: dates[first] };
 
   return (
     <main className="lp">
@@ -36,8 +37,7 @@ export default async function Home() {
             <CenterMark light />
             <h1>{EVENT.title}</h1>
             <p className="lp-lead">
-              Двухмодульный тренинг для врачей, психологов и педагогов: критерии DSM-5-TR и МКБ-11,
-              инструменты оценки и разбор клинических случаев.
+              {course.lead}
             </p>
             <p className="lp-when">
               <strong>{m1.date}</strong>, {EVENT.city}, 10:00–15:00
@@ -69,7 +69,7 @@ export default async function Home() {
       <section className="lp-sec lp-alt">
         <div className="lp-in lp-two">
           <div>
-            <h2>Программа модуля 1</h2>
+            <h2>Программа: {MODULES[first].name.replace(/^Модуль \d+\.\s*/, '')}</h2>
             <p className="muted">{m1.date}. {m1.hours} академических часов.</p>
             <ol className="lp-day">
               {day.map((d) => (
@@ -81,14 +81,14 @@ export default async function Home() {
             </ol>
           </div>
           <div className="lp-mods">
-            {Object.entries(MODULES).map(([k, m]) => (
-              <article key={k} className={`lp-mod${k === '1' ? ' now' : ''}`}>
-                <div className="lp-mod-date">{m.date}</div>
+            {course.modules.map((k) => { const m = MODULES[k]; return (
+              <article key={k} className={`lp-mod${k === first ? ' now' : ''}`}>
+                <div className="lp-mod-date">{dates[k]}</div>
                 <h3>{m.name}</h3>
                 <ul>{m.topics.map((t) => <li key={t}>{t}</li>)}</ul>
-                {k === '2' && <p className="small muted">Только для медицинских работников.</p>}
+                {m.medOnly && <p className="small muted">Только для медицинских работников.</p>}
               </article>
-            ))}
+            ); })}
           </div>
         </div>
       </section>
@@ -97,7 +97,7 @@ export default async function Home() {
         <div className="lp-in">
           <h2>Кто ведёт тренинг</h2>
           <div className="lp-speakers">
-            {SPEAKERS.map((s) => (
+            {course.speakers.map((s) => (
               <figure key={s.name} className="lp-speaker">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={s.photo} alt={s.name} width={186} height={293} loading="lazy" />
@@ -105,7 +105,7 @@ export default async function Home() {
               </figure>
             ))}
           </div>
-          <p className="muted small lp-org">Организатор тренинга: {EVENT.coordinator}.</p>
+          {EVENT.coordinator && <p className="muted small lp-org">Организатор тренинга: {EVENT.coordinator}.</p>}
         </div>
       </section>
 
@@ -118,7 +118,7 @@ export default async function Home() {
             <img src="/logo-mhc.jpg" alt={`${EVENT.organizer} Mental Health Center`} width={96} height={96} className="lp-mhc" />
             <h2>Центр ментального здоровья {EVENT.organizer}</h2>
             <p>Тренинг проводит Академия {EVENT.organizer}, образовательное направление центра.
-              Спикеры тренинга — врачи-психиатры.</p>
+              {' '}{course.speakers.length > 1 ? 'Спикеры тренинга — врачи-психиатры.' : 'Спикер тренинга — врач-психиатр.'}</p>
             <p className="muted">После тренинга материалы, результаты тестов и сертификат остаются в вашем кабинете.</p>
           </div>
         </div>
@@ -135,7 +135,7 @@ export default async function Home() {
       <footer className="lp-foot">
         <div className="lp-in">
           <CenterMark />
-          <span>Тренинг центра {EVENT.organizer}, {EVENT.city}, 2026</span>
+          <span>Тренинг центра {EVENT.organizer}, {EVENT.city}</span>
           <Link href="/privacy">Обработка персональных данных</Link>
         </div>
       </footer>

@@ -6,6 +6,8 @@ import { groupStats } from '@/lib/stats';
 import { awardPoints, deleteUser, moveUser, resetAttempt, resetPassword, saveGroup, toggleFlag } from '@/lib/actions';
 import { joinUrl, qrSvg } from '@/lib/url';
 import { MODULES } from '@/lib/content';
+import { moduleLabel } from '@/lib/courses';
+import { ModuleSelect } from '@/components/ModuleSelect';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { groupKpi, groupScores } from '@/lib/score';
 
@@ -37,7 +39,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     <main className="wrap">
       <p className="small"><Link href="/admin">← Все группы</Link></p>
       <div className="row between">
-        <div><h1 style={{ marginBottom: 2 }}>{g.name}</h1><div className="muted">{MODULES[g.module]?.name} · код <b>{g.code}</b></div></div>
+        <div><h1 style={{ marginBottom: 2 }}>{g.name}</h1><div className="muted">{moduleLabel(g.module)}. {MODULES[g.module]?.name} · код <b>{g.code}</b></div></div>
         <div className="row">
           <Link className="btn" href={`/admin/group/${g.id}/live`}>▶ Пульт интерактива</Link>
           <Link className="btn ghost" href={`/admin/group/${g.id}/tasks`}>📝 Задания{pendingN ? ` (${pendingN} на проверке)` : ''}</Link>
@@ -201,7 +203,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           <label>Название</label><input type="text" name="name" defaultValue={g.name} required />
           <label>Код</label><input type="text" name="code" defaultValue={g.code} required />
           <label>Модуль</label>
-          <select name="module" defaultValue={String(g.module)}><option value="1">Модуль 1</option><option value="2">Модуль 2</option></select>
+          <ModuleSelect value={g.module} />
           <button className="btn sm" style={{ marginTop: 12 }}>Сохранить</button>
         </form>
       </details>

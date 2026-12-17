@@ -189,6 +189,43 @@ async function setup() {
       await tx`delete from activities a where a.type = 'branch' and not exists (select 1 from responses r where r.activity_id = a.id)`;
       await tx`insert into settings(key, value) values ('mig_branch_v2', '1') on conflict do nothing`;
     }
+    // Курс СДВГ (17.12.2026): модули 3 и 4 на той же платформе. Засеваем группы и контент,
+    // только если для этих модулей ещё ничего нет (на свежей базе их уже засеял общий сидинг).
+    const migA = await tx`select 1 from settings where key = 'mig_adhd_v1'`;
+    if (!migA[0]) {
+      const adhd = [3, 4];
+      const groupsAdhd: [string, string, number][] = [
+        ['СДВГ · Модуль 1 (диагностика)', 'ADHD1', 3],
+        ['СДВГ · Модуль 2 (врачи)', 'ADHD2', 4],
+      ];
+      for (const [name, code, mod] of groupsAdhd) {
+        await tx`insert into groups(name, code, module) values (${name}, ${code}, ${mod}) on conflict (code) do nothing`;
+      }
+      const [{ ha }] = await tx`select count(*)::int as ha from activities where module in ${tx(adhd)}`;
+      if (ha === 0) {
+        let i = 3000;
+        for (const s of SEED_ACTIVITIES.filter((x) => adhd.includes(x.module))) {
+          await tx`insert into activities(module, type, title, prompt, options, correct, explanation, sort)
+            values (${s.module}, ${s.type}, ${s.title}, ${s.prompt}, ${tx.json(s.options ?? [])},
+                    ${s.correct ?? null}, ${s.explanation ?? null}, ${i++})`;
+        }
+      }
+      const [{ hm }] = await tx`select count(*)::int as hm from materials where module in ${tx(adhd)}`;
+      if (hm === 0) {
+        let i = 3000;
+        for (const s of SEED_MATERIALS.filter((x) => adhd.includes(x.module))) {
+          await tx`insert into materials(module, title, body, url, sort) values (${s.module}, ${s.title}, ${s.body}, ${s.url ?? null}, ${i++})`;
+        }
+      }
+      const [{ ht }] = await tx`select count(*)::int as ht from tasks where module in ${tx(adhd)}`;
+      if (ht === 0) {
+        let i = 3000;
+        for (const s of SEED_TASKS.filter((x) => adhd.includes(x.module))) {
+          await tx`insert into tasks(module, title, instructions, max_points, sort) values (${s.module}, ${s.title}, ${s.instructions}, ${s.max}, ${i++})`;
+        }
+      }
+      await tx`insert into settings(key, value) values ('mig_adhd_v1', '1') on conflict do nothing`;
+    }
     await tx`insert into settings(key, value) values ('trainer_code', ${'T-' + crypto.randomBytes(3).toString('hex').toUpperCase()})
       on conflict (key) do nothing`;
     await tx`insert into settings(key, value) values ('auth_secret', ${crypto.randomBytes(32).toString('hex')})
