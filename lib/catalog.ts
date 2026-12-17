@@ -30,6 +30,16 @@ export const AUTHOR = {
   nameGen: 'Мирсафо Миршарофова', // «тренинги кого»
   role: 'Врач-психиатр',
   photo: '/speaker-mirsharofov.jpg',
+  facts: [
+    'Более 8 лет проводит тренинги для специалистов',
+    'Член INSAR, Международного общества исследований аутизма',
+    'Научный рецензент журнала Behavioural Neurology (издательство Wiley)',
+  ],
+  // Ссылки показываются, только если заданы.
+  links: [
+    { label: 'Научные работы на ResearchGate', href: '' },
+    { label: 'Instagram @doc.mirsafo', href: 'https://www.instagram.com/doc.mirsafo/' },
+  ],
 };
 
 // Отдельный пункт записи: «сообщить о новых тренингах», без привязки к курсу.

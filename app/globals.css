@@ -456,3 +456,8 @@ details > summary { cursor: pointer; }
 .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .app-st { display: grid; gap: 6px; min-width: 190px; }
 .app-st select, .app-st input { padding: 6px 8px; font-size: .9rem; }
+.hub-facts { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; }
+.hub-facts li { padding-left: 22px; position: relative; font-weight: 600; }
+.hub-facts li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 10px; height: 10px; border-radius: 50%; background: var(--amber, #f5952d); }
+.hub-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 6px; }
+.hub-links a { font-weight: 600; }
