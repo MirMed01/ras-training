@@ -23,7 +23,10 @@ export default async function Admin() {
   const base = await baseUrl();
   const dateRows = await sql<{ key: string; value: string }[]>`select key, value from settings where key like 'date_m%'`;
   const home = await homeCourse();
-  const [apps] = await (await appsDb())<{ n: number; fresh: number }[]>`select count(*)::int as n, count(*) filter (where status = 'new')::int as fresh from applications`;
+  // Счётчик заявок не должен ронять кабинет тренера, даже если таблица заявок недоступна.
+  const apps = await appsDb()
+    .then(async (q) => (await q<{ n: number; fresh: number }[]>`select count(*)::int as n, count(*) filter (where status = 'new')::int as fresh from applications`)[0])
+    .catch((e) => { console.error('applications count', e); return { n: 0, fresh: 0 }; });
   return (
     <main className="wrap">
       <div className="row between"><h1>Кабинет тренера</h1><span className="muted small">{me.full_name}</span></div>

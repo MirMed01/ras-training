@@ -71,18 +71,35 @@ declare global {
   var __appsReady: Promise<void> | undefined;
 }
 
+const APPS_SCHEMA = `
+  create table if not exists applications(
+    id serial primary key, course text not null, modules text not null default 'all',
+    full_name text not null, phone text not null, profession text, workplace text, city text,
+    comment text, status text not null default 'new', note text,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+    unique(phone, course));
+  create index if not exists applications_course on applications(course, created_at);
+`;
+
+// Несколько серверных функций Vercel могут стартовать одновременно, а параллельный
+// create table if not exists в Postgres падает с duplicate key (pg_type). Поэтому таблицу
+// создаём под той же advisory-блокировкой, что и общая схема, и один раз повторяем при сбое.
+async function createApplications(sql: Awaited<ReturnType<typeof db>>) {
+  const run = () => sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(424242)`;
+    await tx.unsafe(APPS_SCHEMA);
+  });
+  try {
+    await run();
+  } catch {
+    await run();
+  }
+}
+
 export async function appsDb() {
   const sql = await db();
   if (!globalThis.__appsReady) {
-    globalThis.__appsReady = sql.unsafe(`
-      create table if not exists applications(
-        id serial primary key, course text not null, modules text not null default 'all',
-        full_name text not null, phone text not null, profession text, workplace text, city text,
-        comment text, status text not null default 'new', note text,
-        created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
-        unique(phone, course));
-      create index if not exists applications_course on applications(course, created_at);
-    `).then(() => undefined).catch((e) => { globalThis.__appsReady = undefined; throw e; });
+    globalThis.__appsReady = createApplications(sql).catch((e) => { globalThis.__appsReady = undefined; throw e; });
   }
   await globalThis.__appsReady;
   return sql;
