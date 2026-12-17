@@ -37,7 +37,7 @@ export const AUTHOR = {
   ],
   // Ссылки показываются, только если заданы.
   links: [
-    { label: 'Научные работы на ResearchGate', href: '' },
+    { label: 'Научные работы на ResearchGate', href: 'https://www.researchgate.net/profile/Mirsafo-Mirsharofov-2' },
     { label: 'Instagram @doc.mirsafo', href: 'https://www.instagram.com/doc.mirsafo/' },
   ],
 };
