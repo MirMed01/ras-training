@@ -175,10 +175,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
             <p className="hub-kicker">Автор и ведущий</p>
             <h2>{AUTHOR.name}</h2>
             <p className="hub-role">{AUTHOR.role}</p>
+            <ul className="hub-facts">{AUTHOR.facts.map((f) => <li key={f}>{f}</li>)}</ul>
             <p>Ведёт тренинги Академии INSIGHT по диагностике и ведению расстройств нейроразвития. Программы построены
               на критериях DSM-5-TR и МКБ-11 и на разборе реальных клинических ситуаций, с которыми специалисты сталкиваются на приёме.</p>
             <p className="muted">Эта платформа служит и площадкой Академии, и личной площадкой авторских тренингов: здесь проходят
               тесты, интерактив и хранятся материалы всех курсов.</p>
+            <p className="hub-links">{AUTHOR.links.filter((l) => l.href).map((l) => (
+              <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>
+            ))}</p>
           </div>
         </div>
       </section>
