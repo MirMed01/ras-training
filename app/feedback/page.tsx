@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireUser, userGroup } from '@/lib/auth';
-import { FEEDBACK_ITEMS } from '@/lib/content';
+import { courseOf } from '@/lib/courses';
 import { submitFeedback } from '@/lib/actions';
 import { SubmitButton } from '@/components/SubmitButton';
 
@@ -8,6 +8,7 @@ export default async function Feedback() {
   const u = await requireUser();
   const g = await userGroup(u);
   if (!g || !g.feedback_open) redirect('/me');
+  const FEEDBACK_ITEMS = courseOf(g.module).feedback;
   return (
     <main className="wrap narrow">
       <h1>Анкета обратной связи</h1>

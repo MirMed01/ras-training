@@ -4,6 +4,7 @@ import { requireUser, userGroup } from '@/lib/auth';
 import { BRANCH_CASES, verdict, type BranchKind } from '@/lib/branch';
 import { openCases } from '@/lib/cases';
 import { db } from '@/lib/db';
+import { hasBranch } from '@/lib/courses';
 import { AutoRefresh } from '@/components/AutoRefresh';
 
 const V = { good: 'Хороший исход', mid: 'Средний исход', bad: 'Тяжёлый исход' } as const;
@@ -12,7 +13,7 @@ export default async function Cases() {
   const u = await requireUser();
   const trainer = u.role === 'trainer';
   const g = trainer ? null : await userGroup(u);
-  if (!trainer && (!g || g.module !== 2)) redirect('/me');
+  if (!trainer && (!g || !hasBranch(g.module))) redirect('/me');
   const open = g ? await openCases(g.id) : new Set(BRANCH_CASES.map((c) => c.id));
   const sql = await db();
   const ans = trainer ? [] : await sql`select case_id, step, choice from branch_answers where user_id = ${u.id}`;

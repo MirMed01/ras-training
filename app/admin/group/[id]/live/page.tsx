@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireTrainer } from '@/lib/auth';
 import { db, type Activity, type Group } from '@/lib/db';
 import { liveFor } from '@/lib/live';
+import { hasBranch } from '@/lib/courses';
 import { moderateQuestion, revealActivity, startActivity, stopActivity } from '@/lib/actions';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { shortName } from '@/lib/score';
@@ -70,7 +71,7 @@ export default async function LiveControl({ params }: { params: Promise<{ id: st
         {qs.length === 0 && <p className="muted small">Вопросов пока нет. Участники задают их в разделе «Вопросы».</p>}
       </details>
 
-      {g.module === 2 && (
+      {hasBranch(g.module) && (
         <section style={{ margin: '22px 0' }}>
           <div className="row between">
             <h2 style={{ margin: 0 }}>Кейсы с развилками</h2>

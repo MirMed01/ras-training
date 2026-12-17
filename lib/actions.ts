@@ -7,7 +7,8 @@ import { db, getSetting } from './db';
 import {
   checkPassword, currentUser, endSession, hashPassword, normPhone, requireTrainer, requireUser, startSession, userGroup,
 } from './auth';
-import { CONFIDENCE, FEEDBACK_ITEMS, PROFESSIONS, TESTS } from './content';
+import { CONFIDENCE, PROFESSIONS, TESTS } from './content';
+import { ALL_MODULES, courseOf, isCourseId, parseModule } from './courses';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -119,7 +120,7 @@ export async function submitFeedback(fd: FormData) {
   const u = await requireUser();
   const g = await userGroup(u);
   if (!g || !g.feedback_open) redirect('/me');
-  const ratings = FEEDBACK_ITEMS.map((_, i) => {
+  const ratings = courseOf(g.module).feedback.map((_, i) => {
     const v = Number(fd.get(`r${i}`));
     return v >= 1 && v <= 5 ? v : null;
   });
@@ -170,7 +171,7 @@ export async function saveGroup(fd: FormData) {
   const id = Number(fd.get('group_id') || 0);
   const name = str(fd, 'name', 120);
   const code = str(fd, 'code', 20).toUpperCase().replace(/[^A-Z0-9А-ЯЁ-]/g, '');
-  const module = Number(fd.get('module')) === 2 ? 2 : 1;
+  const module = parseModule(fd.get('module'));
   if (!name || code.length < 3) return;
   const sql = await db();
   if (id) {
@@ -263,7 +264,7 @@ export async function stopActivity(fd: FormData) {
 export async function saveActivity(fd: FormData) {
   await requireTrainer();
   const id = Number(fd.get('id') || 0);
-  const module = Number(fd.get('module')) === 2 ? 2 : 1;
+  const module = parseModule(fd.get('module'));
   const type = String(fd.get('type'));
   if (!['myth', 'quiz', 'poll', 'open'].includes(type)) return;
   const title = str(fd, 'title', 120) || 'Вопрос';
@@ -298,7 +299,7 @@ export async function deleteActivity(fd: FormData) {
 export async function saveMaterial(fd: FormData) {
   await requireTrainer();
   const id = Number(fd.get('id') || 0);
-  const module = Number(fd.get('module')) === 2 ? 2 : 1;
+  const module = parseModule(fd.get('module'));
   const title = str(fd, 'title', 160);
   const body = str(fd, 'body', 20000) || null;
   let url = str(fd, 'url', 500) || null;
@@ -361,7 +362,7 @@ export async function reviewSubmission(fd: FormData) {
 export async function saveTask(fd: FormData) {
   await requireTrainer();
   const id = Number(fd.get('id') || 0);
-  const module = Number(fd.get('module')) === 2 ? 2 : 1;
+  const module = parseModule(fd.get('module'));
   const title = str(fd, 'title', 160);
   const instructions = str(fd, 'instructions', 8000);
   const max = Math.max(1, Math.min(100, Number(fd.get('max_points')) || 10));
@@ -445,4 +446,23 @@ export async function toggleCase(fd: FormData) {
     await sql`delete from branch_open where group_id = ${gid} and case_id = ${cid}`;
   }
   revalidatePath(`/admin/group/${gid}/live`);
+}
+
+// Даты модулей и курс главной страницы (кабинет тренера → «Курсы и даты»).
+export async function saveSchedule(fd: FormData) {
+  await requireTrainer();
+  const sql = await db();
+  for (const m of ALL_MODULES) {
+    const v = str(fd, `date_m${m}`, 60);
+    if (v) {
+      await sql`insert into settings(key, value) values (${`date_m${m}`}, ${v}) on conflict (key) do update set value = excluded.value`;
+    } else {
+      await sql`delete from settings where key = ${`date_m${m}`}`;
+    }
+  }
+  const home = String(fd.get('home_course') ?? '');
+  if (isCourseId(home)) {
+    await sql`insert into settings(key, value) values ('home_course', ${home}) on conflict (key) do update set value = excluded.value`;
+  }
+  revalidatePath('/', 'layout');
 }

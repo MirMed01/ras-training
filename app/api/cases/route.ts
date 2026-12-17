@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { currentUser, userGroup } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { hasBranch } from '@/lib/courses';
 import { buildState, findCase, myAnswers, openCases } from '@/lib/cases';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ async function ctx(caseId: string) {
   if (!c) return { error: NextResponse.json({ error: 'Кейс не найден' }, { status: 404 }) };
   if (u.role === 'trainer') return { u, c, g: null, open: true };
   const g = await userGroup(u);
-  if (!g || g.module !== 2) return { error: NextResponse.json({ error: 'Кейсы доступны группе модуля 2' }, { status: 403 }) };
+  if (!g || !hasBranch(g.module)) return { error: NextResponse.json({ error: 'Кейсы с развилками недоступны вашей группе' }, { status: 403 }) };
   return { u, c, g, open: (await openCases(g.id)).has(c.id) };
 }
 

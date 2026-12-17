@@ -4,6 +4,7 @@
 // рейтинг показывает только верх таблицы и позволяет скрыть себя.
 import { db, type Group } from './db';
 import { TESTS } from './content';
+import { hasBranch } from './courses';
 import { BRANCH_CASES, BRANCH_POINTS, verdict, type BranchKind, type Verdict } from './branch';
 
 export const RULES = [
@@ -89,7 +90,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
 
     // Кейсы с развилками считаются отдельно: баллы зависят от типа решения, а не только от «верно/неверно».
     const branchResp = bans.filter((r) => r.user_id === u.id);
-    const branch: BranchResult[] = g.module === 2 ? BRANCH_CASES.map((c) => {
+    const branch: BranchResult[] = hasBranch(g.module) ? BRANCH_CASES.map((c) => {
       const kinds: BranchKind[] = []; let lost = 0;
       for (const r of branchResp.filter((x) => x.case_id === c.id)) {
         const o = c.steps[r.step - 1]?.o[r.choice];
@@ -145,7 +146,7 @@ export async function groupScores(g: Group): Promise<PScore[]> {
       { id: 'top', icon: '🏆', name: 'Отличник', how: 'Итоговый тест без ошибок', got: postScore !== null && postScore === qs.length },
       { id: 'tasks', icon: '📝', name: 'Исследователь', how: 'Сдать 3 задания рабочей тетради', got: mySubs.length >= 3 },
       { id: 'ask', icon: '❓', name: 'Любопытный', how: 'Задать вопрос спикеру', got: questionsAsked >= 1 },
-      ...(g.module === 2 ? [{ id: 'tactic', icon: '🧭', name: 'Тактик', how: 'Хороший исход в двух кейсах с развилками', got: branch.filter((b) => b.verdict === 'good').length >= 2 }] : []),
+      ...(hasBranch(g.module) ? [{ id: 'tactic', icon: '🧭', name: 'Тактик', how: 'Хороший исход в двух кейсах с развилками', got: branch.filter((b) => b.verdict === 'good').length >= 2 }] : []),
       { id: 'full', icon: '✅', name: 'Полный маршрут', how: 'Входной и итоговый тест, анкета и план действий', got: !!pre && !!post && !!fb && plan },
     ];
 

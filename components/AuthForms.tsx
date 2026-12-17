@@ -31,7 +31,7 @@ export function RegisterForm({ code }: { code: string }) {
       <label htmlFor="password">Придумайте пароль (от 6 символов)</label>
       <input id="password" name="password" type="password" autoComplete="new-password" required minLength={6} />
       <label htmlFor="code">Код группы</label>
-      <input id="code" name="code" type="text" required defaultValue={code} autoCapitalize="characters" placeholder="Например, RAS1" />
+      <input id="code" name="code" type="text" required defaultValue={code} autoCapitalize="characters" placeholder="Например, ADHD1" />
       <label className="check" style={{ marginTop: 16 }}>
         <input type="checkbox" name="consent" required />
         <span className="small">Согласен(на) на обработку указанных данных организатором тренинга для учёта участия, результатов тестов и выдачи сертификата. <a href="/privacy" target="_blank">Подробнее</a></span>
