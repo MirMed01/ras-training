@@ -8,6 +8,7 @@ import { MODULES } from '@/lib/content';
 import { homeCourse } from '@/lib/data';
 import { baseUrl } from '@/lib/url';
 import { ProfileForm } from '@/components/AuthForms';
+import { appsDb } from '@/lib/catalog';
 
 export default async function Admin() {
   const me = await requireTrainer();
@@ -22,6 +23,7 @@ export default async function Admin() {
   const base = await baseUrl();
   const dateRows = await sql<{ key: string; value: string }[]>`select key, value from settings where key like 'date_m%'`;
   const home = await homeCourse();
+  const [apps] = await (await appsDb())<{ n: number; fresh: number }[]>`select count(*)::int as n, count(*) filter (where status = 'new')::int as fresh from applications`;
   return (
     <main className="wrap">
       <div className="row between"><h1>Кабинет тренера</h1><span className="muted small">{me.full_name}</span></div>
@@ -34,6 +36,10 @@ export default async function Admin() {
           </Link>
         ))}
       </div>
+      <Link className="tile" href="/admin/applications" style={{ marginBottom: 16 }}>
+        <div className="t">Заявки на тренинги {apps.fresh > 0 && <span className="badge">+{apps.fresh} новых</span>}</div>
+        <div className="s">Всего заявок с главной страницы: <b>{apps.n}</b>. Здесь же каталог: какой курс «скоро», какой прошёл.</div>
+      </Link>
       <details className="card">
         <summary><b>Создать группу</b></summary>
         <form action={saveGroup}>
@@ -45,7 +51,7 @@ export default async function Admin() {
         </form>
       </details>
       <details className="card">
-        <summary><b>Курсы и даты</b> <span className="muted small">· главная: {home.title}</span></summary>
+        <summary><b>Курсы и даты</b> <span className="muted small">· вход по умолчанию: {home.title}</span></summary>
         <form action={saveSchedule}>
           <p className="small muted">Дата модуля попадает на главную, на страницы входа и в сертификат. Пустое поле: «{TBA}» (или дата из кода, если она там задана).</p>
           {COURSE_LIST.map((c) => (
@@ -60,11 +66,11 @@ export default async function Admin() {
               ))}
             </fieldset>
           ))}
-          <label htmlFor="home_course">Какой курс показывать на главной странице</label>
+          <label htmlFor="home_course">Курс по умолчанию на страницах входа и регистрации без кода группы</label>
           <select id="home_course" name="home_course" defaultValue={home.id}>
             {COURSE_LIST.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
-          <p className="small muted">Другой курс всегда можно открыть по ссылке: {COURSE_LIST.map((c) => `${base}/?course=${c.id}`).join(' · ')}</p>
+          <p className="small muted">Главная показывает все курсы (каталог настраивается в разделе <Link href="/admin/applications">Заявки</Link>). Страница курса: {COURSE_LIST.map((c) => `${base}/course/${c.id}`).join(' · ')}</p>
           <button className="btn sm" style={{ marginTop: 12 }}>Сохранить</button>
         </form>
       </details>

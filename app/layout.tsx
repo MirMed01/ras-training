@@ -23,9 +23,9 @@ async function currentCourse(): Promise<{ course: Course | null; module: number 
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { course } = await currentCourse();
+  const { course, participant } = await currentCourse();
   return {
-    title: course?.title ?? 'Тренинги Академии INSIGHT',
+    title: participant && course ? course.title : 'Тренинги Академии INSIGHT',
     description: 'Учебная платформа тренинга: тесты, интерактив, материалы, сертификаты.',
     robots: { index: false, follow: false },
   };
@@ -38,12 +38,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cc = await currentCourse();
   const showCases = cc.participant && cc.module !== null && hasBranch(cc.module);
   const short = cc.course?.short ?? 'Академия';
+  // Участник видит в шапке свой курс, остальные: платформу Академии.
+  const brand = cc.participant
+    ? <>{short}<span className="logo-full">·Эксперт</span><small>тренинг</small></>
+    : <>INSIGHT<small>Академия · тренинги</small></>;
   return (
     <html lang="ru">
       <body>
         <header className="top">
           <div className="wrap">
-            <Link href="/" className="logo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo-academy.png" alt="" width={28} height={28} className="top-logo" />{short}<span className="logo-full">·Эксперт</span><small>тренинг</small></Link>
+            <Link href="/" className="logo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo-academy.png" alt="" width={28} height={28} className="top-logo" />{brand}</Link>
             <nav>
               {user?.role === 'participant' && (<>
                 <Link href="/me">Кабинет</Link>
@@ -56,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user?.role === 'trainer' && (<>
                 <Link href="/admin">Группы</Link>
                 <Link href="/admin/content">Контент</Link>
+                <Link href="/admin/applications">Заявки</Link>
               </>)}
               {user ? (
                 <form action={logout}><button className="linkbtn">Выйти</button></form>
